@@ -1,6 +1,6 @@
 use alloc::{boxed::Box, vec, vec::Vec};
 
-use esp_hal::{delay::Delay, peripheral::Peripheral, peripherals};
+use esp_hal::{delay::Delay, peripherals};
 
 use crate::{ed047tc1, Error, Result};
 
@@ -65,14 +65,17 @@ impl<'a> Display<'a> {
         width: Self::WIDTH,
         height: Self::HEIGHT,
     };
+    /// Create a new Display.
+    ///
+    /// In esp-hal 1.0, the DMA channel is passed via `PinConfig` as a
+    /// peripheral singleton. The `dma` parameter from the old API is gone.
     pub fn new(
-        pins: ed047tc1::PinConfig,
-        dma: impl Peripheral<P = peripherals::DMA> + 'a,
-        lcd_cam: impl Peripheral<P = peripherals::LCD_CAM> + 'a,
-        rmt: impl Peripheral<P = peripherals::RMT> + 'a,
+        pins: ed047tc1::PinConfig<'a>,
+        lcd_cam: peripherals::LCD_CAM<'a>,
+        rmt: peripherals::RMT<'a>,
     ) -> Result<Self> {
         Ok(Display {
-            epd: ed047tc1::ED047TC1::new(pins, dma, lcd_cam, rmt)?,
+            epd: ed047tc1::ED047TC1::new(pins, lcd_cam, rmt)?,
             skipping: 0,
             framebuffer: Box::new([0xFF; FRAMEBUFFER_SIZE]),
             tainted_rows: [0; TAINTED_ROWS_SIZE],
@@ -161,11 +164,15 @@ impl<'a> Display<'a> {
     }
 
     fn clear_cycles(&mut self, area: Rectangle, cycles: u16, cycle_time: u16) -> Result<()> {
-        for _ in 0..cycles {
-            for _ in 0..4 {
+        for c in 0..cycles {
+            for i in 0..4u16 {
+                #[cfg(feature = "defmt")]
+                defmt::info!("clear: cycle {}/{}, white {}/4", c + 1, cycles, i + 1);
                 self.push_pixels(area, cycle_time, 0)?;
             }
-            for _ in 0..4 {
+            for i in 0..4u16 {
+                #[cfg(feature = "defmt")]
+                defmt::info!("clear: cycle {}/{}, black {}/4", c + 1, cycles, i + 1);
                 self.push_pixels(area, cycle_time, 1)?;
             }
         }
@@ -186,24 +193,27 @@ impl<'a> Display<'a> {
         line_buffer_reorder(&mut row);
         self.epd.frame_start()?;
 
-        for i in 0..Self::WIDTH {
-            // before are of interest: skip
+        // C driver uses write_row(time * 10) — multiply by 10 to convert
+        // from cycle_time units to RMT ticks for the CKV pulse duration.
+        let write_time = time * 10;
+        for i in 0..Self::HEIGHT {
+            // before area of interest: skip
             if i < area.y {
                 self.row_skip(time)?;
                 continue;
             }
             if i == area.y {
                 self.epd.set_buffer(&row)?;
-                self.row_write(time)?;
+                self.row_write(write_time)?;
                 continue;
             }
             if i >= area.y + area.height {
                 self.row_skip(time)?;
                 continue;
             }
-            self.row_write(time)?;
+            self.row_write(write_time)?;
         }
-        self.row_write(time)?;
+        self.row_write(write_time)?;
         self.epd.frame_end()?;
 
         Ok(())
@@ -334,7 +344,7 @@ fn update_lut(conversion_lut: &mut [u8], k: usize, mode: DrawMode) {
             conversion_lut[l + p] &= 0xCF
         }
     }
-    for l in (k << 12)..((k + 1) << 12) {
-        conversion_lut[l] &= 0x3F;
+    for entry in &mut conversion_lut[(k << 12)..((k + 1) << 12)] {
+        *entry &= 0x3F;
     }
 }
