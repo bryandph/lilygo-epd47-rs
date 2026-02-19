@@ -138,6 +138,17 @@ impl<'a> Display<'a> {
         Ok(())
     }
 
+    /// Flush only tainted rows to the display without clearing the framebuffer.
+    ///
+    /// Unlike `flush()`, this preserves the framebuffer contents and taint
+    /// tracking, enabling incremental updates across multiple refresh cycles.
+    /// Use periodic full `clear()` + `flush()` cycles to prevent ghosting.
+    pub fn flush_partial(&mut self, mode: DrawMode) -> Result<()> {
+        self.draw(mode)?;
+        self.tainted_rows.fill(0);
+        Ok(())
+    }
+
     /// Clears the screen.
     pub fn clear(&mut self) -> Result<()> {
         self.clear_area(Self::BOUNDING_BOX)
