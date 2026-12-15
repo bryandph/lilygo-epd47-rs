@@ -67,12 +67,11 @@ impl<'a> Display<'a> {
     };
     /// Create a new Display.
     ///
-    /// In esp-hal 1.0, the DMA channel is passed via `PinConfig` as a
-    /// peripheral singleton. The `dma` parameter from the old API is gone.
+    /// Keep the RMT peripheral alive while the display uses channel 0.
     pub fn new(
         pins: ed047tc1::PinConfig<'a>,
         lcd_cam: peripherals::LCD_CAM<'a>,
-        rmt: peripherals::RMT<'a>,
+        rmt: &'a esp_hal::rmt::Rmt<'a>,
     ) -> Result<Self> {
         Ok(Display {
             epd: ed047tc1::ED047TC1::new(pins, lcd_cam, rmt)?,

@@ -10,26 +10,26 @@ use embedded_graphics::{
 };
 use embedded_graphics_core::pixelcolor::{Gray4, GrayColor};
 use esp_backtrace as _;
-use esp_hal::{delay::Delay, prelude::*};
+use esp_hal::delay::Delay;
 use lilygo_epd47::{pin_config, Display, DrawMode};
 
-#[entry]
-fn main() -> ! {
-    esp_println::logger::init_logger_from_env();
+esp_bootloader_esp_idf::esp_app_desc!();
 
+#[esp_hal::main]
+fn main() -> ! {
     let peripherals = esp_hal::init(esp_hal::Config::default());
     let delay = Delay::new();
 
     // Create PSRAM allocator
-    esp_alloc::psram_allocator!(peripherals.PSRAM, esp_hal::psram);
-    // Initialise the display
-    let mut display = Display::new(
-        pin_config!(peripherals),
-        peripherals.DMA,
-        peripherals.LCD_CAM,
-        peripherals.RMT,
-    )
-    .expect("Failed to initialize display");
+    let psram = esp_hal::psram::PsramConfig {
+        mode: esp_hal::psram::PsramMode::OctalSpi,
+        ..Default::default()
+    };
+    esp_alloc::psram_allocator!(peripherals.PSRAM, esp_hal::psram, psram);
+
+    let rmt = esp_hal::rmt::Rmt::new(peripherals.RMT, Default::default()).unwrap();
+    let mut display = Display::new(pin_config!(peripherals), peripherals.LCD_CAM, &rmt)
+        .expect("Failed to initialize display");
     // Turn the display on
     display.power_on();
     delay.delay_millis(10);

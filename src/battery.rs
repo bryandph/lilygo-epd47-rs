@@ -19,14 +19,14 @@ where
     PIN: AdcChannel + AnalogPin,
 {
     /// Create a new battery voltage reader
-    pub fn new(pin: PIN, adc: ADC2<'a>) -> Self {
+    pub fn new(pin: PIN, adc: ADC2<'a>) -> Result<Self, esp_hal::analog::adc::Error> {
         let mut config = AdcConfig::new();
-        let adc_pin = config.enable_pin_with_cal::<_, AdcCalCurve<_>>(pin, Attenuation::_11dB);
-        Battery {
-            adc: Adc::new(adc, config),
+        let adc_pin = config.enable_pin_with_cal::<_, AdcCalCurve<_>>(pin, Attenuation::_11dB)?;
+        Ok(Battery {
+            adc: Adc::new(adc, config)?,
             adc_pin,
             correction_factor: Self::DEFAULT_CORRECTION_FACTOR,
-        }
+        })
     }
 
     /// Default voltage correction factor. This factor has been experimentally

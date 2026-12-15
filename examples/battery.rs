@@ -9,30 +9,30 @@ use core::format_args;
 use embedded_graphics::prelude::*;
 use embedded_graphics_core::pixelcolor::{Gray4, GrayColor};
 use esp_backtrace as _;
-use esp_hal::{delay::Delay, gpio::Io, prelude::*};
+use esp_hal::delay::Delay;
 use lilygo_epd47::{pin_config, Battery, Display, DrawMode};
 use u8g2_fonts::FontRenderer;
 
 static FONT: FontRenderer = FontRenderer::new::<u8g2_fonts::fonts::u8g2_font_spleen32x64_mr>();
 
-#[entry]
-fn main() -> ! {
-    esp_println::logger::init_logger_from_env();
+esp_bootloader_esp_idf::esp_app_desc!();
 
+#[esp_hal::main]
+fn main() -> ! {
     let peripherals = esp_hal::init(esp_hal::Config::default());
 
     // Create PSRAM allocator
-    esp_alloc::psram_allocator!(peripherals.PSRAM, esp_hal::psram);
+    let psram = esp_hal::psram::PsramConfig {
+        mode: esp_hal::psram::PsramMode::OctalSpi,
+        ..Default::default()
+    };
+    esp_alloc::psram_allocator!(peripherals.PSRAM, esp_hal::psram, psram);
 
-    let mut display = Display::new(
-        pin_config!(peripherals),
-        peripherals.DMA,
-        peripherals.LCD_CAM,
-        peripherals.RMT,
-    )
-    .expect("Failed to initialize display");
+    let rmt = esp_hal::rmt::Rmt::new(peripherals.RMT, Default::default()).unwrap();
+    let mut display = Display::new(pin_config!(peripherals), peripherals.LCD_CAM, &rmt)
+        .expect("Failed to initialize display");
 
-    let mut battery = Battery::new(peripherals.GPIO14, peripherals.ADC2);
+    let mut battery = Battery::new(peripherals.GPIO14, peripherals.ADC2).unwrap();
 
     let delay = Delay::new();
 

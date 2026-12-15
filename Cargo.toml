@@ -11,21 +11,22 @@ repository = "https://github.com/fridolin-koch/lilygo-epd47-rs"
 keywords = ["epd", "lilygo", "esp-hal", "ED047TC1", "embedded-graphics"]
 
 [dependencies]
-esp-hal = { version = "1.0.0", features = ["esp32s3", "unstable"] }
+esp-hal = { version = "~1.3.0", features = ["esp32s3", "unstable"] }
 embedded-graphics-core = { version = "0.4.0", optional = true }
-esp-alloc = "0.9"
 nb = "1.1"
 defmt = { version = "1", optional = true }
 
 [dev-dependencies]
-esp-backtrace = { version = "0.18", features = [
+esp-bootloader-esp-idf = { version = "0.7", features = ["esp32s3"] }
+esp-println = { version = "0.19", features = ["esp32s3"] }
+esp-alloc = { version = "0.12", features = ["esp32s3"] }
+esp-backtrace = { version = "0.21", features = [
     "esp32s3",
     "panic-handler",
     "println",
 ] }
-u8g2-fonts = { version = "0.4.0", features = ["embedded_graphics_textstyle"] }
+u8g2-fonts = { version = "0.9.1", features = ["embedded_graphics_textstyle"] }
 embedded-graphics = "0.8.1"
-log = { version = "0.4.21" }
 tinybmp = { version = "0.7.0" }
 
 [profile.dev]

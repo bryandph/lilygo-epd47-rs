@@ -109,6 +109,7 @@ pub struct PinConfig<'a> {
     pub lcd_dc: peripherals::GPIO40<'a>,
     pub lcd_wrx: peripherals::GPIO41<'a>,
     pub rmt: peripherals::GPIO38<'a>,
+    pub rmt_channel: peripherals::RMT_CH0<'a>,
     pub dma_channel: peripherals::DMA_CH0<'a>,
 }
 
@@ -123,7 +124,7 @@ impl<'a> ED047TC1<'a> {
     pub(crate) fn new(
         pins: PinConfig<'a>,
         lcd_cam: peripherals::LCD_CAM<'a>,
-        rmt: peripherals::RMT<'a>,
+        rmt: &'a esp_hal::rmt::Rmt<'a>,
     ) -> crate::Result<Self> {
         // init lcd_cam
         let lcd_cam = LcdCam::new(lcd_cam);
@@ -168,7 +169,7 @@ impl<'a> ED047TC1<'a> {
         let ctrl = ED047TC1 {
             i8080: Some(i8080),
             cfg_writer,
-            rmt: rmt::Rmt::new(rmt, pins.rmt),
+            rmt: rmt::Rmt::new(rmt, pins.rmt_channel, pins.rmt)?,
             dma_buf,
         };
         Ok(ctrl)

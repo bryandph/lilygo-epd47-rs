@@ -26,7 +26,7 @@ mod rmt;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Error {
     /// RMT peripheral error
-    Rmt(esp_hal::rmt::Error),
+    Rmt(esp_hal::rmt::TxError),
     /// DMA error
     Dma(esp_hal::dma::DmaError),
     /// LCD_CAM configuration error
@@ -66,6 +66,7 @@ macro_rules! pin_config {
                 lcd_dc: $name.GPIO40,
                 lcd_wrx: $name.GPIO41,
                 rmt: $name.GPIO38,
+                rmt_channel: $name.RMT_CH0,
                 dma_channel: $name.DMA_CH0,
             }
         )*

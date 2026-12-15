@@ -42,27 +42,24 @@ use embedded_graphics::{
 };
 use embedded_graphics_core::pixelcolor::{Gray4, GrayColor};
 use esp_backtrace as _;
-use esp_hal::{
-    delay::Delay,
-    gpio::Io,
-    prelude::*,
-};
+use esp_hal::delay::Delay;
 use lilygo_epd47::{pin_config, Display, DrawMode};
 
-#[entry]
+esp_bootloader_esp_idf::esp_app_desc!();
+
+#[esp_hal::main]
 fn main() -> ! {
     let peripherals = esp_hal::init(esp_hal::Config::default());
-    let io = Io::new(peripherals.GPIO, peripherals.IO_MUX);
     let delay = Delay::new();
     // Create PSRAM allocator
-    esp_alloc::psram_allocator!(peripherals.PSRAM, esp_hal::psram);
-    // Initialise the display
-    let mut display = Display::new(
-        pin_config!(io),
-        peripherals.DMA,
-        peripherals.LCD_CAM,
-        peripherals.RMT,
-    )
+    let psram = esp_hal::psram::PsramConfig {
+        mode: esp_hal::psram::PsramMode::OctalSpi,
+        ..Default::default()
+    };
+    esp_alloc::psram_allocator!(peripherals.PSRAM, esp_hal::psram, psram);
+
+    let rmt = esp_hal::rmt::Rmt::new(peripherals.RMT, Default::default()).unwrap();
+    let mut display = Display::new(pin_config!(peripherals), peripherals.LCD_CAM, &rmt)
         .expect("Failed to initialize display");
     // Turn the display on
     display.power_on();
@@ -85,6 +82,19 @@ fn main() -> ! {
 ```
 
 ## Examples
+
+Use Xtensa Rust 1.100.0.0 with esp-hal 1.3. The application owns the PSRAM allocator
+and RMT peripheral. Pass the RMT driver by reference to `Display::new`; the pin
+macro supplies RMT channel 0 and DMA channel 0. CKV uses 10 MHz ticks. Battery
+initialization now returns a result.
+
+When nested in the embedded-rust workspace, override the parent firmware's defmt
+linker flags to build these println examples from this directory:
+
+```sh
+RUSTFLAGS="-C link-arg=-nostartfiles" cargo +esp build --locked --examples
+```
+
 
 Run examples like this ` cargo run --release --example <name>`.
 
